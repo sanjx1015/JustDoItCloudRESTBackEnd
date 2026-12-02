@@ -22,3 +22,4 @@ INSERT INTO tasks (user_id, description, status)
 SELECT u.id, 'Configurar Usuarios',   'PENDING'
 FROM users u WHERE u.user_name = 'ana_soto'
 ON DUPLICATE KEY UPDATE description = description;
+

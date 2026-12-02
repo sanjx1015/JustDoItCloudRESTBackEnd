@@ -1,5 +1,6 @@
 package teccr.justdoitcloud.service;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import teccr.justdoitcloud.data.User;
 import teccr.justdoitcloud.repository.UserRepository;
@@ -14,17 +15,23 @@ import java.util.Optional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    // Constructor injection of UserRepository
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    public Optional<User> getUserByUsername(String username) {
+
+    public Optional<User> authenticate(String username) {
         if (username == null || username.trim().isEmpty()) {
             return Optional.empty();
         }
         return userRepository.findByUsername(username.trim());
+    }
+
+    public Optional<User> getUserByUsername(String username) {
+        return authenticate(username);
     }
 
     public Iterable<User> getAllUsers() {
@@ -54,6 +61,9 @@ public class UserService {
                     }
                     if (updatedUser.getType() != null) {
                         existingUser.setType(updatedUser.getType());
+                    }
+                    if (updatedUser.getPassword() != null && !updatedUser.getPassword().trim().isEmpty()) {
+                        existingUser.setPassword(passwordEncoder.encode(updatedUser.getPassword()));
                     }
                     return userRepository.save(existingUser);
                 })

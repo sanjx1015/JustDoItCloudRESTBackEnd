@@ -2,11 +2,14 @@ package teccr.justdoitcloud.api;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import teccr.justdoitcloud.data.Task;
 import teccr.justdoitcloud.data.User;
 import teccr.justdoitcloud.service.TaskService;
 
+import java.util.List;
 import java.util.Optional;
 
 @RestController
@@ -20,48 +23,112 @@ public class TasksController {
     }
 
     @GetMapping
-    public Iterable<Task> getTasksForUser(@PathVariable Long userId) {
-        User user = new User();
-        user.setId(userId);
-        return taskService.getTasksForUser(user);
+    public ResponseEntity<List<Task>> getTasksForUser(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal User authenticatedUser) {
+
+        if (!userId.equals(authenticatedUser.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        return ResponseEntity.ok(
+                taskService.getTasksForUser(authenticatedUser)
+        );
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public Task addTaskToUser(@PathVariable Long userId,
-                              @RequestBody(required = false) Task task,
-                              @RequestParam(name = "autogenerate", required = false) String autogenerate) {
-        User user = new User();
-        user.setId(userId);
+    public ResponseEntity<Task> addTaskToUser(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal User authenticatedUser,
+            @RequestBody(required = false) Task task,
+            @RequestParam(name = "autogenerate", required = false)
+            String autogenerate) {
 
-        boolean auto = autogenerate != null && (autogenerate.isEmpty() || autogenerate.equalsIgnoreCase("true"));
+        if (!userId.equals(authenticatedUser.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        boolean auto = autogenerate != null &&
+                (autogenerate.isEmpty() ||
+                        autogenerate.equalsIgnoreCase("true"));
 
         if (auto) {
-            // Ignorar el cuerpo y usar el generador para crear la tarea
-            return taskService.autogenerateTaskForUser(user);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(taskService.autogenerateTaskForUser(authenticatedUser));
         }
 
-        // Flujo normal: crear usando el Task provisto en el body
         if (task == null) {
-            throw new IllegalArgumentException("Task body is required when autogenerate is not used");
+            return ResponseEntity.badRequest().build();
         }
-        return taskService.addTaskToUser(user, task);
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(taskService.addTaskToUser(authenticatedUser, task));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Task> getTaskById(@PathVariable Long id) {
-        Optional<Task> taskOpt = taskService.getTaskById(id);
-        return taskOpt.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<Task> getTaskById(
+            @PathVariable Long userId,
+            @PathVariable Long id,
+            @AuthenticationPrincipal User authenticatedUser) {
+
+        if (!userId.equals(authenticatedUser.getId())) {
+            return ResponseEntity.notFound().build();
+        }
+
+        Optional<Task> taskOptional =
+                taskService.getTaskById(id, authenticatedUser.getId());
+
+        if (taskOptional.isPresent()) {
+            return ResponseEntity.ok(taskOptional.get());
+        }
+
+        return ResponseEntity.notFound().build();
     }
 
     @PatchMapping("/{id}")
-    public Task updateTask(@PathVariable Long id, @RequestBody Task task) {
-        return taskService.updateTaskFields(id, task);
+    public ResponseEntity<Task> updateTask(
+            @PathVariable Long userId,
+            @PathVariable Long id,
+            @RequestBody Task task,
+            @AuthenticationPrincipal User authenticatedUser) {
+
+        if (!userId.equals(authenticatedUser.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        Optional<Task> updatedTask =
+                taskService.updateTaskFields(
+                        id,
+                        authenticatedUser.getId(),
+                        task
+                );
+
+        if (updatedTask.isPresent()) {
+            return ResponseEntity.ok(updatedTask.get());
+        }
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
     @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteTask(@PathVariable Long id) {
-        taskService.deleteTaskById(id);
+    public ResponseEntity<Void> deleteTask(
+            @PathVariable Long userId,
+            @PathVariable Long id,
+            @AuthenticationPrincipal User authenticatedUser) {
+
+        if (!userId.equals(authenticatedUser.getId())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        boolean deleted = taskService.deleteTaskById(
+                id,
+                authenticatedUser.getId()
+        );
+
+        if (!deleted) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+
+        return ResponseEntity.noContent().build();
     }
 }

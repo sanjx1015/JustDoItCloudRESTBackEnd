@@ -44,34 +44,72 @@ public class TaskService {
         return taskRepository.save(task);
     }
 
-    public Optional<Task> getTaskById(Long id) {
-        if (id == null || id < 0) {
+    public Optional<Task> getTaskById(Long id, Long userId) {
+        if (id == null || id < 0 || userId == null) {
             return Optional.empty();
         }
-        return taskRepository.findById(id);
+
+        Optional<Task> taskOptional = taskRepository.findById(id);
+
+        if (taskOptional.isEmpty()){
+            return Optional.empty();
+        }
+
+        Task task = taskOptional.get();
+
+        if (!userId.equals(task.getUserId())) {
+            return Optional.empty();
+        }
+        return Optional.of(task);
     }
 
-    public Task updateTaskFields(Long id, Task updatedTask) {
-        return taskRepository.findById(id)
-                .map(existingTask -> {
-                    if (updatedTask.getDescription() != null && !updatedTask.getDescription().trim().isEmpty()) {
-                        existingTask.setDescription(updatedTask.getDescription().trim());
-                    }
-                    if (updatedTask.getStatus() != null) {
-                        existingTask.setStatus(updatedTask.getStatus());
-                    }
-                    return taskRepository.save(existingTask);
-                })
-                .orElseThrow(() -> new RuntimeException("Task not found with id: " + id));
+    public Optional<Task> updateTaskFields(
+            Long id, Long userId, Task updatedTask) {
+
+        Optional<Task> taskOptional = taskRepository.findById(id);
+
+        if (taskOptional.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Task existingTask = taskOptional.get();
+
+        if (!userId.equals(existingTask.getUserId())) {
+            return Optional.empty();
+        }
+
+        if (updatedTask.getDescription() != null &&
+                !updatedTask.getDescription().trim().isEmpty()) {
+
+            existingTask.setDescription(
+                    updatedTask.getDescription().trim()
+            );
+        }
+
+        if (updatedTask.getStatus() != null) {
+            existingTask.setStatus(updatedTask.getStatus());
+        }
+
+        return Optional.of(taskRepository.save(existingTask));
     }
 
-    public void deleteTaskById(Long id) {
-        Optional<Task> maybeTask = taskRepository.findById(id);
-        if (maybeTask.isEmpty()) {
-            throw new RuntimeException("Task not found with id: " + id);
+    public boolean deleteTaskById(Long id, Long userId) {
+
+        Optional<Task> taskOptional = taskRepository.findById(id);
+
+        if (taskOptional.isEmpty()) {
+            return false;
+        }
+
+        Task task = taskOptional.get();
+
+        if (!userId.equals(task.getUserId())) {
+            return false;
         }
 
         taskRepository.deleteById(id);
+
+        return true;
     }
 
 }

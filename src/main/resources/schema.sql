@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_name VARCHAR(100) NOT NULL,
+    password VARCHAR(255) NOT NULL,
     name VARCHAR(255),
     email VARCHAR(255),
     type VARCHAR(20),
@@ -18,5 +19,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     CONSTRAINT fk_tasks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     UNIQUE KEY uq_tasks_per_user_description (user_id, description(100))
 );
+
+
 
 
